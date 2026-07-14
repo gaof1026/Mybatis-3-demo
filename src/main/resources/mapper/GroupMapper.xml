@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.mpdemo.mapper.GroupMapper">
+
+    <!-- ============================================================
+         BUG 演示: GroupWithUsersMap
+         - collection ofType 写的是 UserError
+         - 但 Group.java 字段是 List<User>
+         - MyBatis 不会在映射时校验，因为 Java 泛型擦除
+         - 只有 .getUsers().get(0) 赋值给 User 变量时才抛 ClassCastException
+         ============================================================ -->
+
+    <resultMap id="GroupWithUsersMap" type="com.example.mpdemo.entity.Group">
+        <id property="id" column="group_id"/>
+        <result property="groupName" column="group_name"/>
+        <result property="description" column="description"/>
+
+        <!-- ★★★ 故意写成 UserError ★★★
+             正确写法应该是 ofType="com.example.mpdemo.entity.User"
+             但这里故意写错来演示类型安全缺口 -->
+        <collection property="users"
+                    ofType="com.example.mpdemo.entity.UserError">
+            <id property="id" column="user_id"/>
+            <result property="groupId" column="user_group_id"/>
+            <result property="userName" column="user_name"/>
+        </collection>
+    </resultMap>
+
+    <!-- BUG 版本：用 GroupWithUsersMap，ofType=UserError -->
+    <select id="selectAllWithUsers" resultMap="GroupWithUsersMap">
+        SELECT
+            g.id   AS group_id,
+            g.group_name,
+            g.description,
+            u.id   AS user_id,
+            u.group_id AS user_group_id,
+            u.user_name
+        FROM t_group g
+        LEFT JOIN t_user u ON u.group_id = g.id
+        ORDER BY g.id
+    </select>
+
+    <!-- ============================================================
+         正确版本: GroupWithUsersMapCorrect
+         collection ofType 与 Group.java 字段泛型一致
+         ============================================================ -->
+
+    <resultMap id="GroupWithUsersMapCorrect" type="com.example.mpdemo.entity.Group">
+        <id property="id" column="group_id"/>
+        <result property="groupName" column="group_name"/>
+        <result property="description" column="description"/>
+
+        <collection property="users"
+                    ofType="com.example.mpdemo.entity.User">
+            <id property="id" column="user_id"/>
+            <result property="groupId" column="user_group_id"/>
+            <result property="userName" column="user_name"/>
+            <result property="email" column="email"/>
+            <result property="age" column="age"/>
+        </collection>
+    </resultMap>
+
+    <!-- 正确版本 -->
+    <select id="selectAllWithUsersCorrect" resultMap="GroupWithUsersMapCorrect">
+        SELECT
+            g.id   AS group_id,
+            g.group_name,
+            g.description,
+            u.id   AS user_id,
+            u.group_id AS user_group_id,
+            u.user_name,
+            u.email,
+            u.age
+        FROM t_group g
+        LEFT JOIN t_user u ON u.group_id = g.id
+        ORDER BY g.id
+    </select>
+
+</mapper>
